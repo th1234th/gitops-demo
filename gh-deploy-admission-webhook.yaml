@@ -1,0 +1,88 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: webhook-server
+  namespace: webhook-demo
+  labels:
+    app: webhook-server
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: webhook-server
+  template:
+    metadata:
+      labels:
+        app: webhook-server
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1234
+      containers:
+      - name: server
+        image: ghcr.io/th1234th/admission-controller-webhook-demo:v1 #docker.io/tree12/admission-controller-webhook-demo:v1
+        imagePullPolicy: Always
+        ports:
+        - containerPort: 8443
+          name: webhook-api
+        volumeMounts:
+        - name: webhook-secret-tls
+          mountPath: /run/secrets/tls
+          readOnly: true
+      volumes:
+      - name: webhook-secret-tls
+        secret:
+          secretName: webhook-secret-tls
+---
+apiVersion: v1
+kind: Service
+metadata:
+  labels:
+    app: webhook-server
+  name: webhook-server
+  namespace: webhook-demo
+spec:
+  ports:
+  - name: 443-8443
+    port: 443
+    protocol: TCP
+    targetPort: 8443
+  selector:
+    app: webhook-server
+  type: ClusterIP
+status:
+  loadBalancer: {}
+---
+apiVersion: v1
+data:
+  tls.crt: #<base64 encoded certificate>
+  tls.key: #<base64 encoded private key>
+kind: Secret
+metadata:
+  name: webhook-secret-tls
+  namespace: webhook-demo
+type: kubernetes.io/tls
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: MutatingWebhookConfiguration
+metadata:
+    name: webhook-server-mutating-webhook
+    namespace: webhook-demo
+webhooks:
+    -   name: webhook-server.webhook-demo.local
+        admissionReviewVersions: ["v1", "v1beta1"]
+        clientConfig:
+            caBundle:   <base64 encoded CA certificate>
+            service:
+                name: webhook-server
+                namespace: webhook-demo
+                path: /mutate
+                port: 443
+        failurePolicy: Ignore
+        rules:
+            - apiGroups: ["*"]
+              apiVersions:       ["v1"]
+              operations:        ["CREATE",]
+              resources: ["pods"]
+              scope: "*"
+        sideEffects: None
