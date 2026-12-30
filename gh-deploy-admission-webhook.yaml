@@ -1,3 +1,12 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: webhook-demo
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/warn: restricted
+    pod-security.kubernetes.io/audit: restricted
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -18,13 +27,35 @@ spec:
       securityContext:
         runAsNonRoot: true
         runAsUser: 1234
+        seccompProfile:
+          type: RuntimeDefault
       containers:
       - name: server
         image: ghcr.io/th1234th/admission-controller-webhook-demo:v1 #docker.io/tree12/admission-controller-webhook-demo:v1
         imagePullPolicy: Always
+        env:
+        - name: DEFAULT_POD_LABELS
+          value: admission.webhook-demo/mutated=true
         ports:
         - containerPort: 8443
           name: webhook-api
+        readinessProbe:
+          httpGet:
+            path: /healthz
+            port: webhook-api
+            scheme: HTTPS
+        resources:
+          requests:
+            cpu: 10m
+            memory: 16Mi
+          limits:
+            cpu: 100m
+            memory: 64Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop: ["ALL"]
         volumeMounts:
         - name: webhook-secret-tls
           mountPath: /run/secrets/tls
@@ -50,8 +81,6 @@ spec:
   selector:
     app: webhook-server
   type: ClusterIP
-status:
-  loadBalancer: {}
 ---
 apiVersion: v1
 data:
@@ -66,23 +95,115 @@ type: kubernetes.io/tls
 apiVersion: admissionregistration.k8s.io/v1
 kind: MutatingWebhookConfiguration
 metadata:
-    name: webhook-server-mutating-webhook
-    namespace: webhook-demo
+  name: webhook-server-mutating-webhook
 webhooks:
-    -   name: webhook-server.webhook-demo.local
-        admissionReviewVersions: ["v1", "v1beta1"]
-        clientConfig:
-            caBundle:   <base64 encoded CA certificate>
-            service:
-                name: webhook-server
-                namespace: webhook-demo
-                path: /mutate
-                port: 443
-        failurePolicy: Ignore
-        rules:
-            - apiGroups: ["*"]
-              apiVersions:       ["v1"]
-              operations:        ["CREATE",]
-              resources: ["pods"]
-              scope: "*"
-        sideEffects: None
+# Pod security defaults (runAsNonRoot / runAsUser), all namespaces except kube-system and kube-public.
+- name: webhook-server.webhook-demo.local
+  admissionReviewVersions: ["v1", "v1beta1"]
+  clientConfig:
+    caBundle: <base64 encoded CA certificate>
+    service:
+      name: webhook-server
+      namespace: webhook-demo
+      path: /mutate
+      port: 443
+  failurePolicy: Ignore
+  rules:
+  - apiGroups: ["*"]
+    apiVersions: ["v1"]
+    operations: ["CREATE"]
+    resources: ["pods"]
+    scope: "*"
+  sideEffects: None
+# Default pod labels, only in namespaces labelled admission.webhook-demo/enforce=true.
+- name: labels.webhook-demo.local
+  admissionReviewVersions: ["v1"]
+  clientConfig:
+    caBundle: <base64 encoded CA certificate>
+    service:
+      name: webhook-server
+      namespace: webhook-demo
+      path: /mutate-labels
+      port: 443
+  failurePolicy: Ignore
+  namespaceSelector:
+    matchLabels:
+      admission.webhook-demo/enforce: "true"
+  rules:
+  - apiGroups: [""]
+    apiVersions: ["v1"]
+    operations: ["CREATE"]
+    resources: ["pods"]
+    scope: Namespaced
+  sideEffects: None
+  timeoutSeconds: 5
+---
+# Pod policies, only in namespaces labelled admission.webhook-demo/enforce=true.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingWebhookConfiguration
+metadata:
+  name: webhook-server-validating-webhook
+webhooks:
+- name: images.webhook-demo.local
+  admissionReviewVersions: ["v1"]
+  clientConfig:
+    caBundle: <base64 encoded CA certificate>
+    service:
+      name: webhook-server
+      namespace: webhook-demo
+      path: /validate-images
+      port: 443
+  failurePolicy: Fail
+  namespaceSelector:
+    matchLabels:
+      admission.webhook-demo/enforce: "true"
+  rules:
+  - apiGroups: [""]
+    apiVersions: ["v1"]
+    operations: ["CREATE", "UPDATE"]
+    resources: ["pods"]
+    scope: Namespaced
+  sideEffects: None
+  timeoutSeconds: 5
+- name: privileged.webhook-demo.local
+  admissionReviewVersions: ["v1"]
+  clientConfig:
+    caBundle: <base64 encoded CA certificate>
+    service:
+      name: webhook-server
+      namespace: webhook-demo
+      path: /validate-privileged
+      port: 443
+  failurePolicy: Fail
+  namespaceSelector:
+    matchLabels:
+      admission.webhook-demo/enforce: "true"
+  rules:
+  - apiGroups: [""]
+    apiVersions: ["v1"]
+    operations: ["CREATE"]
+    resources: ["pods"]
+    scope: Namespaced
+  sideEffects: None
+  timeoutSeconds: 5
+- name: resources.webhook-demo.local
+  admissionReviewVersions: ["v1"]
+  clientConfig:
+    caBundle: <base64 encoded CA certificate>
+    service:
+      name: webhook-server
+      namespace: webhook-demo
+      path: /validate-resources
+      port: 443
+  failurePolicy: Fail
+  namespaceSelector:
+    matchLabels:
+      admission.webhook-demo/enforce: "true"
+  rules:
+  - apiGroups: [""]
+    apiVersions: ["v1"]
+    operations: ["CREATE"]
+    resources: ["pods"]
+    scope: Namespaced
+  sideEffects: None
+  timeoutSeconds: 5
