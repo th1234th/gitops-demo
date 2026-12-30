@@ -3,6 +3,9 @@ name: GitOps CI
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - 'webhook-demo/**'
+      - '.github/workflows/webhook-demo-image.yml'
 
 permissions:
   contents: write

@@ -17,6 +17,7 @@ A dedicated GitOps folder demonstrating a complete CI/CD workflow with:
 - `requirements.txt` - Python dependencies
 - `chart/` - Helm chart for the application and Argo Rollouts
 - `k8s/` - Argo CD application and observability manifests
+- `webhook-demo/` - admission webhook demo server, image published to GHCR and Docker Hub (see `webhook-demo/README.md`)
 
 ## Quick start
 
