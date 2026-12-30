@@ -1,0 +1,9 @@
+This directory contains source code from StackRox's admission-controller-webhook-demo:
+https://github.com/stackrox/admission-controller-webhook-demo
+Copied at commit 1981b5430efeccd1642c6b46b60c9264e96758ad.
+
+Copyright (c) 2019 StackRox Inc.
+Licensed under the Apache License, Version 2.0 (see LICENSE in this directory).
+
+Changes in this repository: added Dockerfile, .dockerignore and README.md.
+The Go source files are unmodified.
