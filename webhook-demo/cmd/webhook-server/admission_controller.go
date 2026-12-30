@@ -118,20 +118,22 @@ func doServeAdmitFunc(w http.ResponseWriter, r *http.Request, admit admitFunc) (
 			Message: err.Error(),
 		}
 	} else {
-		// Otherwise, encode the patch operations to JSON and return a positive response.
-		patchBytes, err := json.Marshal(patchOps)
-		if err != nil {
-			w.WriteHeader(http.StatusInternalServerError)
-			return nil, fmt.Errorf("could not marshal JSON patch: %v", err)
-		}
 		admissionReviewResponse.Response.Allowed = true
-		admissionReviewResponse.Response.Patch = patchBytes
+		// Only include a patch when there is one: validating webhooks must not return a patch or patchType.
+		if len(patchOps) > 0 {
+			patchBytes, err := json.Marshal(patchOps)
+			if err != nil {
+				w.WriteHeader(http.StatusInternalServerError)
+				return nil, fmt.Errorf("could not marshal JSON patch: %v", err)
+			}
+			admissionReviewResponse.Response.Patch = patchBytes
 
-		// Announce that we are returning a JSON patch (note: this is the only
-		// patch type currently supported, but we have to explicitly announce
-		// it nonetheless).
-		admissionReviewResponse.Response.PatchType = new(admission.PatchType)
-		*admissionReviewResponse.Response.PatchType = admission.PatchTypeJSONPatch
+			// Announce that we are returning a JSON patch (note: this is the only
+			// patch type currently supported, but we have to explicitly announce
+			// it nonetheless).
+			admissionReviewResponse.Response.PatchType = new(admission.PatchType)
+			*admissionReviewResponse.Response.PatchType = admission.PatchTypeJSONPatch
+		}
 	}
 
 	// Return the AdmissionReview with a response as JSON.

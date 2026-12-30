@@ -1,0 +1,17 @@
+# Violates the privileged, images and resources webhooks (the API server reports the first denial).
+apiVersion: v1
+kind: Pod
+metadata:
+  name: bad-pod
+  namespace: admission-demo
+spec:
+  hostNetwork: true
+  containers:
+  - name: app
+    image: nginx:latest
+    securityContext:
+      privileged: true
+  volumes:
+  - name: host
+    hostPath:
+      path: /

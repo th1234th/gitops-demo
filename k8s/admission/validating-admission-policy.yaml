@@ -1,0 +1,30 @@
+# In-process CEL policy (Kubernetes >= 1.30), no webhook server needed.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: deployment-guardrails
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+    - apiGroups: ["apps"]
+      apiVersions: ["v1"]
+      operations: ["CREATE", "UPDATE"]
+      resources: ["deployments"]
+  validations:
+  - expression: "has(object.metadata.labels) && 'app' in object.metadata.labels"
+    message: "Deployments must have an 'app' label"
+  - expression: "!has(object.spec.replicas) || object.spec.replicas <= 5"
+    messageExpression: "'replicas must be <= 5, got ' + string(object.spec.replicas)"
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: deployment-guardrails
+spec:
+  policyName: deployment-guardrails
+  validationActions: ["Deny"]
+  matchResources:
+    namespaceSelector:
+      matchLabels:
+        admission.webhook-demo/enforce: "true"

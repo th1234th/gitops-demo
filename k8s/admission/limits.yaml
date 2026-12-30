@@ -1,0 +1,27 @@
+# Built-in LimitRanger and ResourceQuota admission plugins.
+# No "max" or "default" here: LimitRanger would then default limits and the require-limits webhook would never fire.
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: container-limits
+  namespace: admission-demo
+spec:
+  limits:
+  - type: Container
+    defaultRequest:
+      cpu: 50m
+      memory: 32Mi
+    min:
+      cpu: 10m
+      memory: 8Mi
+---
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: namespace-quota
+  namespace: admission-demo
+spec:
+  hard:
+    pods: "10"
+    limits.cpu: "4"
+    limits.memory: 2Gi
