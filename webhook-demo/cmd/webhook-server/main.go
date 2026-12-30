@@ -103,6 +103,13 @@ func main() {
 
 	mux := http.NewServeMux()
 	mux.Handle("/mutate", admitFuncHandler(applySecurityDefaults))
+	mux.Handle("/mutate-labels", admitFuncHandler(addDefaultLabels))
+	mux.Handle("/validate-images", admitFuncHandler(validateImages))
+	mux.Handle("/validate-privileged", admitFuncHandler(validatePrivileged))
+	mux.Handle("/validate-resources", admitFuncHandler(validateResources))
+	mux.HandleFunc("/healthz", func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte("ok"))
+	})
 	server := &http.Server{
 		// We listen on port 8443 such that we do not need root privileges or extra capabilities for this server.
 		// The Service object will take care of mapping this port to the HTTPS port 443.

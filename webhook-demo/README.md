@@ -50,13 +50,38 @@ The image runs as UID 65532 by default; a pod `securityContext.runAsUser` overri
 
 ## Behaviour
 
-For pods created outside `kube-system` and `kube-public`:
+| Endpoint | Webhook type | Scope |
+|---|---|---|
+| `/mutate` | Mutating | All namespaces except `kube-system` and `kube-public` |
+| `/mutate-labels` | Mutating | Namespaces labelled `admission.webhook-demo/enforce=true` |
+| `/validate-images` | Validating | Namespaces labelled `admission.webhook-demo/enforce=true` |
+| `/validate-privileged` | Validating | Namespaces labelled `admission.webhook-demo/enforce=true` |
+| `/validate-resources` | Validating | Namespaces labelled `admission.webhook-demo/enforce=true` |
+| `/healthz` | Readiness probe | - |
+
+`/mutate`, for pods created outside `kube-system` and `kube-public`:
 
 | Pod spec | Result |
 |---|---|
 | `runAsNonRoot` not set | Adds `runAsNonRoot` (`true` unless `runAsUser: 0`) and, if unset, `runAsUser: 1234` |
 | `runAsNonRoot: true` with `runAsUser: 0` | Rejected |
 | Anything else | Allowed unchanged |
+
+The other endpoints, for pods (init containers included):
+
+| Endpoint | Result |
+|---|---|
+| `/mutate-labels` | Adds the labels from `DEFAULT_POD_LABELS` (`k1=v1,k2=v2`, default `admission.webhook-demo/mutated=true`) that the pod doesn't already set |
+| `/validate-images` | Rejects images without a tag or with `:latest`; digests (`@sha256:...`) are allowed |
+| `/validate-privileged` | Rejects `privileged: true`, `hostNetwork`, `hostPID`, `hostIPC` and `hostPath` volumes |
+| `/validate-resources` | Rejects containers without both a CPU and a memory limit |
+
+Run the tests:
+
+```bash
+cd webhook-demo
+go test ./...
+```
 
 ## License
 
