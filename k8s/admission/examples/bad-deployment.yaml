@@ -1,0 +1,19 @@
+# Violates both deployment-guardrails rules (missing app label, replicas > 5).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: bad-deployment
+  namespace: admission-demo
+spec:
+  replicas: 10
+  selector:
+    matchLabels:
+      name: bad-deployment
+  template:
+    metadata:
+      labels:
+        name: bad-deployment
+    spec:
+      containers:
+      - name: app
+        image: registry.k8s.io/pause:3.10

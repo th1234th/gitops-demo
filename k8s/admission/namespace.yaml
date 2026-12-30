@@ -1,0 +1,11 @@
+# Opt-in namespace for the admission demo.
+# PSA is warn/audit only here so the custom webhooks and policies can show their own denials;
+# the webhook-demo namespace enforces "restricted".
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: admission-demo
+  labels:
+    admission.webhook-demo/enforce: "true"
+    pod-security.kubernetes.io/warn: restricted
+    pod-security.kubernetes.io/audit: restricted

@@ -1,0 +1,14 @@
+# Denied by the LimitRange (memory below the 8Mi minimum).
+apiVersion: v1
+kind: Pod
+metadata:
+  name: under-min-pod
+  namespace: admission-demo
+spec:
+  containers:
+  - name: app
+    image: registry.k8s.io/pause:3.10
+    resources:
+      limits:
+        cpu: 100m
+        memory: 4Mi
