@@ -95,6 +95,36 @@ This repo now includes full app observability with Prometheus, Grafana, Loki, an
 
 After deployment, Grafana is available at `http://<grafana-ip>:3000` and should automatically include the Prometheus and Loki datasources.
 
+## Admission control
+
+Seven admission controls, all enforced only in namespaces labelled `admission.webhook-demo/enforce=true`,
+except the original pod security defaults:
+
+| # | Control | Type | Source |
+|---|---|---|---|
+| 1 | Deny untagged or `:latest` images | Validating webhook | `gh-deploy-admission-webhook.yaml` |
+| 2 | Deny privileged containers, `hostNetwork`/`hostPID`/`hostIPC`, `hostPath` | Validating webhook | `gh-deploy-admission-webhook.yaml` |
+| 3 | Require CPU and memory limits | Validating webhook | `gh-deploy-admission-webhook.yaml` |
+| 4 | Add default pod labels | Mutating webhook | `gh-deploy-admission-webhook.yaml` |
+| 5 | Deployments need an `app` label and at most 5 replicas | ValidatingAdmissionPolicy (CEL) | `k8s/admission/validating-admission-policy.yaml` |
+| 6 | Pod Security Admission `restricted` (enforced in `webhook-demo`, warn/audit in `admission-demo`) | Built-in | namespace labels |
+| 7 | Minimum requests and namespace quota | Built-in LimitRange / ResourceQuota | `k8s/admission/limits.yaml` |
+
+Deploy (Kubernetes 1.30+ for the ValidatingAdmissionPolicy):
+
+```bash
+# Fill in the TLS secret and every caBundle first (see generate-ca.sh)
+kubectl apply -f gh-deploy-admission-webhook.yaml
+kubectl apply -f k8s/admission/namespace.yaml -f k8s/admission/validating-admission-policy.yaml -f k8s/admission/limits.yaml
+
+kubectl apply -f k8s/admission/examples/good-pod.yaml      # allowed, labelled
+kubectl apply -f k8s/admission/examples/bad-pod.yaml       # denied by webhook
+kubectl apply -f k8s/admission/examples/bad-deployment.yaml # denied by CEL policy
+kubectl apply -f k8s/admission/examples/under-min-pod.yaml # denied by LimitRange
+```
+
+Only the first denial is reported when several controls reject the same object.
+
 ## Notes
 
 - Replace `YOUR_DOCKERHUB_USERNAME` and repository URL placeholders before production.
