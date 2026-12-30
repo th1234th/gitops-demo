@@ -2,7 +2,7 @@ replicaCount: 3
 
 image:
   repository: tree12/gitops-demo-app
-  tag: 8871c6a
+  tag: 12113a4
   pullPolicy: IfNotPresent
 
 service:
